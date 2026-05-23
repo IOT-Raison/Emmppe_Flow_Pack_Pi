@@ -17,7 +17,8 @@ public class UploaderService {
 
     private static final String FILE_PATH = "modbus-buffer.txt";
     private static final String TEMP_FILE_PATH = "temp.txt";
-    private static final String UPLOAD_URL = "https://emmppe.raisondigital.com/modbus/upload-bytes";
+    //private static final String UPLOAD_URL = "https://emmppe.raisondigital.com/modbus/upload-bytes";
+    private static final String UPLOAD_URL = "https://localhost:8082/modbus/upload-bytes";
     private static final int MAX_RETRY_ATTEMPTS = 3;
     private static final int MAX_LINES = 1;
 

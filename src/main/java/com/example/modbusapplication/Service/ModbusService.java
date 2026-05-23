@@ -185,14 +185,6 @@ public void readModbusRegisters() {
                     throw new IOException("No values read from PLC");
                 }
 
-                // // Extract and add registers 40408 and 40409
-                //  int scaleFactor = 100;
-                // int register408Value = registerValues.get(8)/ scaleFactor; // Register 40408
-                // int register409Value = registerValues.get(9)/ scaleFactor; // Register 40409
-                // int totalWeight = register408Value + register409Value;
-
-                // // Print only the total weight
-                // System.out.println("Total Weight (408 + 409) = " + totalWeight);
 
                 for (int i = 0; i < response.getWordCount(); i++) {
                     int value = registerValues.get(i);
@@ -208,26 +200,19 @@ public void readModbusRegisters() {
                     byteArray[index++] = (byte) ((value >> 8) & 0xFF);
                 }
                 String batchName = new String(byteArray, StandardCharsets.UTF_8).trim();
-                System.out.println("Machine Name from HMI: " + batchName);
+                System.out.println("Batch Name from HMI: " + batchName);
 
                 deviceId = systemConfig.getDeviceId();
                 System.out.println("Device ID: " + deviceId);
 
-                // ZoneId zone = ZoneId.systemDefault();
-                // LocalDateTime now = LocalDateTime.now(zone);
-                // String localTime = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-                // Read datetime from registers 40423–40427
-// Read PLC date/time from registers
-// Read raw values from Modbus registers
-
 
 // Read raw registers
-int dayRaw    = registerValues.get(22); // 40422
-int monthRaw  = registerValues.get(23); // 40423
-int yearRaw   = registerValues.get(24); // 40424 (in BCD, e.g., 0x2025 or split in bytes)
-int hourRaw   = registerValues.get(25); // 40425
-int minuteRaw = registerValues.get(26); // 40426
-int secondRaw = registerValues.get(27); // 40427
+int dayRaw    = registerValues.get(24); // 40425
+int monthRaw  = registerValues.get(25); // 40426
+int yearRaw   = registerValues.get(26); // 40427 (in BCD, e.g., 0x2025 or split in bytes)
+int hourRaw   = registerValues.get(27); // 40428
+int minuteRaw = registerValues.get(28); // 40429
+int secondRaw = registerValues.get(29); // 40430
 
 // Convert each from BCD
 int day     = bcdToDec(dayRaw);
@@ -243,18 +228,7 @@ int minute  = bcdToDec(minuteRaw);
 int second  = bcdToDec(secondRaw);
 
 String localTime;
-// try {
-//     LocalDateTime plcDateTime = LocalDateTime.of(year, month, day, hour, minute, second);
-//     localTime = plcDateTime.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-// } catch (DateTimeException e) {
-//     System.err.printf(
-//         "Invalid PLC DateTime values: Y=%d M=%d D=%d H=%d Min=%d Sec=%d%n",
-//         year, month, day, hour, minute, second
-//     );
-//     // fallback
-//     localTime = LocalDateTime.now(ZoneId.systemDefault())
-//             .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-// }
+
 
     LocalDateTime plcDateTime = LocalDateTime.of(year, month, day, hour, minute, second);
     System.out.println("time"+plcDateTime);
@@ -266,7 +240,7 @@ String localTime;
                 int scaleFactor = 100;
 
                 int setWeight = registerValues.get(2) / scaleFactor;
-                // int presentWeight = registerValues.get(12) / scaleFactor;
+
                 // Assuming totalWeight is in registers 40408 (low) and 40409 (high)
                 int low = registerValues.get(8);   // 40408
                 int high = registerValues.get(9);  // 40409
@@ -274,84 +248,76 @@ String localTime;
                 int totalWeight = fullTotalWeight / 100;
                 int status= registerValues.get(4);
                 int flowrate= registerValues.get(21);
-                //boolean isEndOfBatch = (registerValues.get(28) == 1);
-         
+                int loadingStatus = registerValues.get(50);
+                int activeSilo = registerValues.get(52);
 
-    
+                String loadingMode;
+                if (loadingStatus == 1) {
+                    loadingMode = "Loading";
+                } else {
+                    loadingMode = "Unloading";
+                }
+  
                 List<ModbusRecord> recodsList = new ArrayList<>(); 
                 recodsList.add(new ModbusRecord("datetime", localTime));
                 recodsList.add(new ModbusRecord("status", String.valueOf(status)));
                 recodsList.add(new ModbusRecord("flowrate", String.valueOf(flowrate)));
                 recodsList.add(new ModbusRecord("batchName", batchName));
                 recodsList.add(new ModbusRecord("setWeight", String.valueOf(setWeight)));
-                // recodsList.add(new ModbusRecord("presentWeight", String.valueOf(presentWeight)));
                 recodsList.add(new ModbusRecord("totalWeight", String.valueOf(totalWeight)));
                 recodsList.add(new ModbusRecord("deviceId", deviceId));
+                recodsList.add(new ModbusRecord("loadingStatus", loadingMode));
+                recodsList.add(new ModbusRecord("activeSilo", String.valueOf(activeSilo)));
 
                 if (Boolean.TRUE.equals(siloEnabled)) {
 
-    for (int siloNo = 1;
-         siloNo <= activeSiloCount;
-         siloNo++) {
+                    for (int siloNo = 1;
 
-        int lowIndex =
-                36 + ((siloNo - 1) * 2);
+                        siloNo <= activeSiloCount;
 
-        int highIndex =
-                lowIndex + 1;
+                        siloNo++) {
 
-        long siloStock =
-                ((long) registerValues.get(highIndex) << 16)
-                        | (registerValues.get(lowIndex) & 0xFFFF);
+                            int lowIndex = 36 + ((siloNo - 1) * 2);
 
-        System.out.println(
-                "Silo " + siloNo +
-                " Stock = " + siloStock
-        );
+                            int highIndex = lowIndex + 1;
 
-        recodsList.add(
-                new ModbusRecord(
-                        "silo" + siloNo,
-                        String.valueOf(siloStock)
-                )
-        );
-    }
+                            int lows = registerValues.get(lowIndex);
+                            int highs = registerValues.get(highIndex);
 
-} else {
+                            int combined = (highs << 16) | (lows & 0xFFFF);
 
-    System.out.println("Silo Disabled");
+                            float siloStock = Float.intBitsToFloat(combined);
 
-}
+                            System.out.println("Silo " + siloNo + " Stock = " + siloStock);
+
+                            recodsList.add(new ModbusRecord("silo" + siloNo, String.valueOf(siloStock)));
+                    }
+
+                } else {
+                    System.out.println("Silo Disabled");
+                    }
+
                 recodsList.add(new ModbusRecord("endOfBatch", String.valueOf(batchEnd)));
-             //   recodsList.add(new ModbusRecord("startOfBatch", String.valueOf(startBatch)));
 
-            System.out.println("datetime: " + localTime);
-            System.out.println("status: " + status);
-             System.out.println("flowrate: " + flowrate);
-            System.out.println("batchname: " + batchName);
-            System.out.println("setweight: " + setWeight);
-            // System.out.println("presentweight: " + presentWeight);
-            System.out.println("totalweight: " + totalWeight);
-            System.out.println("deviceid: " + deviceId);
-            System.out.println("End Of Batch Flag (40428): " + batchEnd);
-           // System.out.println("Batch Start: " + startBatch);
-     
+                System.out.println("datetime: " + localTime);
+                System.out.println("status: " + status);
+                System.out.println("flowrate: " + flowrate);
+                System.out.println("batchname: " + batchName);
+                System.out.println("setweight: " + setWeight);
+                System.out.println("totalweight: " + totalWeight);
+                System.out.println("deviceid: " + deviceId);
+                System.out.println("Loading Status : " + loadingMode);
+                System.out.println("Active Silo    : " + activeSilo);
+                System.out.println("End Of Batch Flag (40428): " + batchEnd);
 
                 ByteString byteString = toByteString(recodsList);
 
                 synchronized (FileLock.LOCK) {
-    try (BufferedWriter writer = new BufferedWriter(new FileWriter(filePath, true))) {
-        writer.write(Base64.getEncoder().encodeToString(byteString.toByteArray()));
-        writer.newLine();
-        System.out.println("Wrote records safely to file.");
-//     }
-// }
+                    try (BufferedWriter writer = new BufferedWriter(new FileWriter(filePath, true))) {
+                        writer.write(Base64.getEncoder().encodeToString(byteString.toByteArray()));
+                        writer.newLine();
+                        System.out.println("Wrote records safely to file.");
 
-
-//                 try (BufferedWriter writer = new BufferedWriter(new FileWriter(filePath, true))) {
-//                     writer.write(Base64.getEncoder().encodeToString(byteString.toByteArray()));
-//                     writer.newLine();
-//                     System.out.println("Wrote records as ByteString to file.");
                     turnLedOn();
                     if (ledOffTask != null) {
                         ledOffTask.cancel(false);
@@ -478,12 +444,12 @@ private static int bcdToDec(int bcd) {
             for (int i = 0; i < response.getWordCount(); i++) {
                 registers[i] = response.getRegister(i).getValue();
             }
-            //----------------------------------------------------
-            System.out.println("Registers received from PLC: " + response.getWordCount());
-            for (int i = 0; i < response.getWordCount(); i++) {
-    System.out.println("Raw Reg[" + i + "] = " + response.getRegister(i).getValue());
-}
-//-----------------------------------------------------------------
+//             //----------------------------------------------------
+//             System.out.println("Registers received from PLC: " + response.getWordCount());
+//             for (int i = 0; i < response.getWordCount(); i++) {
+//     System.out.println("Raw Reg[" + i + "] = " + response.getRegister(i).getValue());
+// }
+// //-----------------------------------------------------------------
 
             if (registers.length == 0) {
                 throw new IOException("No values read from PLC");
