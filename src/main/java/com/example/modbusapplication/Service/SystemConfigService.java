@@ -10,13 +10,8 @@ import java.io.FileWriter;
 import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
-import java.nio.file.Files;
-import java.nio.file.Paths;
-import java.nio.file.StandardOpenOption;
 import java.util.Base64;
-
 import org.springframework.stereotype.Service;
-
 import com.example.modbusapplication.Model.SystemConfig;
 import com.google.protobuf.ByteString;
 
@@ -75,7 +70,7 @@ public class SystemConfigService {
         } catch (IOException | ClassNotFoundException e) {
             System.out.println("Error reading file: " + e.getMessage());
         }
-        return new SystemConfig("", "", "", "", "","", false, 0);
+        return new SystemConfig("", "", "", "", "", false, 0);
     }
 
     public void updateSystemConfig(SystemConfig systemConfig,SystemConfig systemConfigExcistingData){
@@ -88,17 +83,16 @@ public class SystemConfigService {
         if(systemConfig.getIpaddress_rashpi() == null || systemConfig.getIpaddress_rashpi() ==""){
             systemConfig.setIpaddress_rashpi(systemConfigExcistingData.getIpaddress_rashpi());
         }
-        if(systemConfig.getWifiName() == null || systemConfig.getWifiName() ==""){
-            systemConfig.setWifiName(systemConfigExcistingData.getWifiName());
-        }
-        if(systemConfig.getWifiPassword() == null || systemConfig.getWifiPassword() ==""){
-            systemConfig.setWifiPassword(systemConfigExcistingData.getWifiPassword());
-        }
         if (systemConfig.getDeviceId() == null || systemConfig.getDeviceId()=="") {
             systemConfig.setDeviceId(systemConfigExcistingData.getDeviceId());
         }
+        if (systemConfig.getMachineType() == null || systemConfig.getMachineType().isBlank()) {
+            systemConfig.setMachineType(systemConfigExcistingData.getMachineType());
+        }
 
-        systemConfig.setSiloEnabled(systemConfig.isSiloEnabled());
+        if (systemConfig.getSiloEnabled() == null) {
+            systemConfig.setSiloEnabled(systemConfigExcistingData.getSiloEnabled());
+        }
 
         if (systemConfig.getActiveSiloCount() <= 0) {
             systemConfig.setActiveSiloCount(systemConfigExcistingData.getActiveSiloCount());
@@ -132,42 +126,7 @@ public class SystemConfigService {
         }
         return false;
     }
-    public boolean updateWifiNetplan(SystemConfig systemConfig) {
-        try {
-            String netplanConfig =
-                "network:\n" +
-                "    version: 2\n" +
-                "    wifis:\n" +
-                "        renderer: networkd \n" +
-                "        wlan0:\n" +
-                // "      dhcp4: no\n" +
-                // "      addresses:\n" +
-                // "        - " + systemConfig.getIpaddress_rashpi() + "/24\n" +
-                // "      gateway4: 192.168.1.1\n" +
-                // "      nameservers:\n" +
-                // "        addresses:\n" +
-                // "          - 8.8.8.8\n" +
-                // "          - 8.8.4.4\n" +
-                "            access-points:\n" +
-                "                "+ systemConfig.getWifiName() + ":\n" +
-                "                    password: " + systemConfig.getWifiPassword() + "\n"  +
-                "            dhcp4: true \n" +
-                "            optional: true";
-                
-    
-            
-            String path = "./mock-netplan.yaml";
-            Files.write(Paths.get(path), netplanConfig.getBytes(), StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
-    
-            System.out.println("(Test) Mock Netplan Wi-Fi + Static IP config updated at mock-netplan.yaml.");
-    
-            return true;
-        } catch (Exception e) {
-            System.err.println("Error updating Mock Netplan config: " + e.getMessage());
-            e.printStackTrace();
-            return false;
-        }
-    }
+   
     
     
 }

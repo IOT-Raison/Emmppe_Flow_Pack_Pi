@@ -26,7 +26,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 @Service
-public class ModbusService {
+public class FlowModbusService {
 
     private String plcIp;
     private int plcPort;
@@ -40,9 +40,10 @@ public class ModbusService {
     private ScheduledFuture<?> ledOffTask = null;
     private int lastResetFlag = 0;
     private boolean firstRead = true;
+    private TCPMasterConnection connection;
 
 
-    public ModbusService() {
+    public FlowModbusService() {
         loadConfig();
         turnLedOff();
     }
@@ -138,6 +139,7 @@ public void readModbusRegisters() {
         Integer activeSiloCount =
         systemConfig.getActiveSiloCount();
         TCPMasterConnection connection = null;
+         System.out.println("Flow service started");
 
         while (true) {
             try {
@@ -175,11 +177,11 @@ public void readModbusRegisters() {
                     registerValues.add(response.getRegister(i).getValue());
                 }
 
-                    for (int i = 0; i < response.getWordCount(); i++) {
-                    int value = response.getRegister(i).getValue();
-                    int actualAddress = 40000 + startOffset + i;
-                    System.out.println("Register[" + actualAddress + "] = " + value);
-                }
+                //     for (int i = 0; i < response.getWordCount(); i++) {
+                //     int value = response.getRegister(i).getValue();
+                //     int actualAddress = 40000 + startOffset + i;
+                //     System.out.println("Register[" + actualAddress + "] = " + value);
+                // }
 
                 if (registerValues.isEmpty()) {
                     throw new IOException("No values read from PLC");
@@ -561,7 +563,7 @@ public void conditionalWriteAtEveryMinute() {
         int currentWeight = ((high << 16) | (low & 0xFFFF)) / 100;
 
         /* ---------------- Reset flag ---------------- */
-        int resetFlag = registers[28];
+        int resetFlag = registers[34];
 
 
         if (firstRead) {
@@ -596,15 +598,9 @@ public void conditionalWriteAtEveryMinute() {
         boolean endOfBatch =
             lastResetFlag == 1 && lastTotalWeight > 0 && currentWeight == 0;
 
-        // // 3️⃣ Batch START (weight 0 → >0)
-        // boolean batchStartTriggered =
-        //     lastTotalWeight == 0 && currentWeight > 0 || lastResetFlag == 1;
-
-
         /* ---------------- Decision ---------------- */
         if (minuteTrigger || endOfBatch || resetTriggered) {
 
-            // boolean startBatch = batchStartTriggered ? true : false;
             boolean batchEnd = endOfBatch ? true : false;
 
              readModbusRegisters(batchEnd);
@@ -625,6 +621,33 @@ public void conditionalWriteAtEveryMinute() {
 
     } catch (Exception e) {
         System.err.println("conditionalWrite error: " + e.getMessage());
+    }
+}
+
+public synchronized void stop() {
+
+    try {
+
+        if (connection != null &&
+                connection.isConnected()) {
+
+            System.out.println(
+                    "Closing Flow PLC connection..."
+            );
+
+            connection.close();
+        }
+
+    } catch (Exception e) {
+
+        System.err.println(
+                "Error closing Flow PLC connection: "
+                        + e.getMessage()
+        );
+
+    } finally {
+
+        connection = null;
     }
 }
 
